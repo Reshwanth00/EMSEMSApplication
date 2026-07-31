@@ -13,16 +13,30 @@ public final class ValidationUtil {
     private static final DateTimeFormatter DATE_FORMATTER =
             DateTimeFormatter
                     .ofPattern("dd-MM-uuuu")
-                    .withResolverStyle(ResolverStyle.STRICT);
+                    .withResolverStyle(
+                            ResolverStyle.STRICT
+                    );
 
     private ValidationUtil() {
     }
 
-    public static boolean isBlank(String value) {
-        return value == null || value.trim().isEmpty();
+    // =========================================================
+    // BLANK
+    // =========================================================
+
+    public static boolean isBlank(
+            String value) {
+
+        return value == null
+                || value.trim().isEmpty();
     }
 
-    public static boolean isValidName(String name) {
+    // =========================================================
+    // NAME
+    // =========================================================
+
+    public static boolean isValidName(
+            String name) {
 
         if (isBlank(name)) {
             return false;
@@ -33,11 +47,23 @@ public final class ValidationUtil {
         );
     }
 
-    public static boolean isValidAge(int age) {
-        return age >= MIN_AGE && age <= MAX_AGE;
+    // =========================================================
+    // AGE
+    // =========================================================
+
+    public static boolean isValidAge(
+            int age) {
+
+        return age >= MIN_AGE
+                && age <= MAX_AGE;
     }
 
-    public static boolean isValidEmail(String email) {
+    // =========================================================
+    // EMAIL
+    // =========================================================
+
+    public static boolean isValidEmail(
+            String email) {
 
         if (isBlank(email)) {
             return false;
@@ -48,22 +74,39 @@ public final class ValidationUtil {
         );
     }
 
-    public static boolean isValidMobile(String mobile) {
+    // =========================================================
+    // MOBILE
+    // =========================================================
+
+    public static boolean isValidMobile(
+            String mobile) {
 
         if (isBlank(mobile)) {
             return false;
         }
 
-        return mobile.matches("\\d{10}");
+        return mobile.matches(
+                "\\d{10}"
+        );
     }
 
-    public static boolean isValidSalary(double salary) {
+    // =========================================================
+    // SALARY
+    // =========================================================
+
+    public static boolean isValidSalary(
+            double salary) {
 
         return Double.isFinite(salary)
                 && salary > 0;
     }
 
-    public static boolean isValidJoiningDate(String date) {
+    // =========================================================
+    // JOINING DATE
+    // =========================================================
+
+    public static boolean isValidJoiningDate(
+            String date) {
 
         if (isBlank(date)) {
             return false;
@@ -87,6 +130,10 @@ public final class ValidationUtil {
         }
     }
 
+    // =========================================================
+    // EMPLOYEE ID
+    // =========================================================
+
     public static boolean isValidEmployeeId(
             String employeeId) {
 
@@ -94,8 +141,10 @@ public final class ValidationUtil {
             return false;
         }
 
-        return employeeId.matches(
-                "(?i)EMP\\d+"
-        );
+        return employeeId
+                .trim()
+                .matches(
+                        "(?i)EMP\\d{3,}"
+                );
     }
 }

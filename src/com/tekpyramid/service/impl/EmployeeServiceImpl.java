@@ -5,9 +5,13 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Set;
+import java.util.TreeMap;
 
 import com.tekpyramid.model.Developer;
 import com.tekpyramid.model.Employee;
@@ -21,27 +25,139 @@ import com.tekpyramid.util.ValidationUtil;
 public class EmployeeServiceImpl
         implements EmployeeService {
 
+    // =========================================================
+    // PRIMARY STORAGE
+    // =========================================================
+
     /*
-     * Primary storage.
+     * Employee ID -> Employee
      *
-     * LinkedHashMap preserves registration order while
-     * providing average O(1) lookup by Employee ID.
+     * LinkedHashMap:
+     * - Average O(1) lookup
+     * - Preserves employee registration order
      */
     private final Map<String, Employee> employeesById;
 
+    // =========================================================
+    // UNIQUE INDEXES
+    // =========================================================
+
     /*
-     * Secondary indexes for unique email/mobile lookup.
+     * Normalized Email -> Employee
+     *
+     * Used for:
+     * - Unique email verification
+     * - Search by email
      */
     private final Map<String, Employee> employeesByEmail;
+
+    /*
+     * Mobile -> Employee
+     *
+     * Used for:
+     * - Unique mobile verification
+     * - Search by mobile
+     */
     private final Map<String, Employee> employeesByMobile;
+
+    // =========================================================
+    // REPORT INDEXES
+    // =========================================================
+
+    /*
+     * Status -> Employees
+     *
+     * Example:
+     *
+     * Active    -> [EMP001, EMP003]
+     * Inactive  -> [EMP002]
+     * Suspended -> []
+     */
+    private final Map<String, Set<Employee>> employeesByStatus;
+
+    /*
+     * Department -> Employees
+     */
+    private final Map<String, Set<Employee>> employeesByDepartment;
+
+    /*
+     * Employee Type -> Employees
+     */
+    private final Map<String, Set<Employee>> employeesByType;
+
+    // =========================================================
+    // SALARY INDEX
+    // =========================================================
+
+    /*
+     * Salary -> Employees
+     *
+     * TreeMap keeps salaries sorted.
+     *
+     * firstEntry() -> lowest salary
+     * lastEntry()  -> highest salary
+     *
+     * Set is required because multiple employees
+     * can have the same salary.
+     */
+    private final NavigableMap<Double, Set<Employee>> employeesBySalary;
+
+    /*
+     * Maintained during:
+     *
+     * register
+     * salary update
+     * employee removal
+     *
+     * This makes average salary O(1).
+     */
+    private double totalSalary;
 
     private int nextEmployeeNumber;
 
+    // =========================================================
+    // CONSTRUCTOR
+    // =========================================================
+
     public EmployeeServiceImpl() {
 
-        employeesById = new LinkedHashMap<>();
-        employeesByEmail = new HashMap<>();
-        employeesByMobile = new HashMap<>();
+        employeesById =
+                new LinkedHashMap<>();
+
+        employeesByEmail =
+                new HashMap<>();
+
+        employeesByMobile =
+                new HashMap<>();
+
+        employeesByStatus =
+                new LinkedHashMap<>();
+
+        employeesByDepartment =
+                new LinkedHashMap<>();
+
+        employeesByType =
+                new LinkedHashMap<>();
+
+        employeesBySalary =
+                new TreeMap<>();
+
+        initializeIndex(
+                employeesByStatus,
+                MasterData.STATUSES
+        );
+
+        initializeIndex(
+                employeesByDepartment,
+                MasterData.DEPARTMENTS
+        );
+
+        initializeIndex(
+                employeesByType,
+                MasterData.EMPLOYEE_TYPES
+        );
+
+        totalSalary = 0.0;
 
         nextEmployeeNumber = 1;
     }
@@ -74,7 +190,7 @@ public class EmployeeServiceImpl
     }
 
     // =========================================================
-    // REGISTER
+    // REGISTER EMPLOYEE
     // =========================================================
 
     @Override
@@ -90,6 +206,10 @@ public class EmployeeServiceImpl
             String joiningDate,
             String status) {
 
+        // -----------------------------------------------------
+        // BASIC VALIDATION
+        // -----------------------------------------------------
+
         if (!ValidationUtil.isValidName(name)
                 || !ValidationUtil.isValidAge(age)
                 || !ValidationUtil.isValidEmail(email)
@@ -99,6 +219,10 @@ public class EmployeeServiceImpl
 
             return null;
         }
+
+        // -----------------------------------------------------
+        // MASTER DATA VALIDATION
+        // -----------------------------------------------------
 
         if (!isValidMasterValue(
                 gender,
@@ -128,6 +252,10 @@ public class EmployeeServiceImpl
             return null;
         }
 
+        // -----------------------------------------------------
+        // UNIQUE VALIDATION
+        // -----------------------------------------------------
+
         if (emailExists(email)) {
             return null;
         }
@@ -135,6 +263,10 @@ public class EmployeeServiceImpl
         if (mobileExists(mobile)) {
             return null;
         }
+
+        // -----------------------------------------------------
+        // CREATE EMPLOYEE
+        // -----------------------------------------------------
 
         String employeeId =
                 generateEmployeeId();
@@ -158,10 +290,18 @@ public class EmployeeServiceImpl
             return null;
         }
 
+        // -----------------------------------------------------
+        // PRIMARY INDEX
+        // -----------------------------------------------------
+
         employeesById.put(
                 employeeId,
                 employee
         );
+
+        // -----------------------------------------------------
+        // UNIQUE INDEXES
+        // -----------------------------------------------------
 
         employeesByEmail.put(
                 normalizeEmail(email),
@@ -172,6 +312,36 @@ public class EmployeeServiceImpl
                 mobile,
                 employee
         );
+
+        // -----------------------------------------------------
+        // REPORT INDEXES
+        // -----------------------------------------------------
+
+        addToIndex(
+                employeesByStatus,
+                status,
+                employee
+        );
+
+        addToIndex(
+                employeesByDepartment,
+                department,
+                employee
+        );
+
+        addToIndex(
+                employeesByType,
+                employeeType,
+                employee
+        );
+
+        // -----------------------------------------------------
+        // SALARY INDEX
+        // -----------------------------------------------------
+
+        addToSalaryIndex(employee);
+
+        totalSalary += salary;
 
         return employee;
     }
@@ -335,11 +505,13 @@ public class EmployeeServiceImpl
             }
         }
 
-        return matches;
+        return Collections.unmodifiableList(
+                matches
+        );
     }
 
     // =========================================================
-    // GET ALL
+    // GET ALL EMPLOYEES
     // =========================================================
 
     @Override
@@ -377,7 +549,9 @@ public class EmployeeServiceImpl
             return false;
         }
 
-        return employeesByMobile.containsKey(mobile);
+        return employeesByMobile.containsKey(
+                mobile
+        );
     }
 
     // =========================================================
@@ -389,7 +563,7 @@ public class EmployeeServiceImpl
             Employee employee,
             String newEmail) {
 
-        if (employee == null
+        if (!isManagedEmployee(employee)
                 || !ValidationUtil.isValidEmail(
                 newEmail)) {
 
@@ -415,6 +589,15 @@ public class EmployeeServiceImpl
                         employee.getEmail()
                 );
 
+        if (oldEmail.equals(normalizedNewEmail)) {
+
+            // Allows changing only casing while keeping
+            // the same employee/index.
+            employee.setEmail(newEmail);
+
+            return true;
+        }
+
         employeesByEmail.remove(oldEmail);
 
         employee.setEmail(newEmail);
@@ -436,7 +619,7 @@ public class EmployeeServiceImpl
             Employee employee,
             String newMobile) {
 
-        if (employee == null
+        if (!isManagedEmployee(employee)
                 || !ValidationUtil.isValidMobile(
                 newMobile)) {
 
@@ -444,7 +627,9 @@ public class EmployeeServiceImpl
         }
 
         Employee existingEmployee =
-                employeesByMobile.get(newMobile);
+                employeesByMobile.get(
+                        newMobile
+                );
 
         if (existingEmployee != null
                 && existingEmployee != employee) {
@@ -454,6 +639,10 @@ public class EmployeeServiceImpl
 
         String oldMobile =
                 employee.getMobileNumber();
+
+        if (oldMobile.equals(newMobile)) {
+            return true;
+        }
 
         employeesByMobile.remove(oldMobile);
 
@@ -476,7 +665,7 @@ public class EmployeeServiceImpl
             Employee employee,
             String newDepartment) {
 
-        if (employee == null) {
+        if (!isManagedEmployee(employee)) {
             return false;
         }
 
@@ -487,7 +676,32 @@ public class EmployeeServiceImpl
             return false;
         }
 
-        employee.setDepartment(newDepartment);
+        String oldDepartment =
+                employee.getDepartment();
+
+        if (oldDepartment.equalsIgnoreCase(
+                newDepartment)) {
+
+            return true;
+        }
+
+        // Remove employee from old department bucket.
+        removeFromIndex(
+                employeesByDepartment,
+                oldDepartment,
+                employee
+        );
+
+        employee.setDepartment(
+                newDepartment
+        );
+
+        // Add employee to new department bucket.
+        addToIndex(
+                employeesByDepartment,
+                newDepartment,
+                employee
+        );
 
         return true;
     }
@@ -501,14 +715,40 @@ public class EmployeeServiceImpl
             Employee employee,
             double newSalary) {
 
-        if (employee == null
+        if (!isManagedEmployee(employee)
                 || !ValidationUtil.isValidSalary(
                 newSalary)) {
 
             return false;
         }
 
+        double oldSalary =
+                employee.getSalary();
+
+        if (Double.compare(
+                oldSalary,
+                newSalary) == 0) {
+
+            return true;
+        }
+
+        // Remove from old salary bucket.
+        removeFromSalaryIndex(
+                employee,
+                oldSalary
+        );
+
+        // Remove old salary from running total.
+        totalSalary -= oldSalary;
+
+        // Update employee.
         employee.setSalary(newSalary);
+
+        // Add employee to new salary bucket.
+        addToSalaryIndex(employee);
+
+        // Add new salary to running total.
+        totalSalary += newSalary;
 
         return true;
     }
@@ -522,7 +762,7 @@ public class EmployeeServiceImpl
             Employee employee,
             String newStatus) {
 
-        if (employee == null) {
+        if (!isManagedEmployee(employee)) {
             return false;
         }
 
@@ -533,13 +773,36 @@ public class EmployeeServiceImpl
             return false;
         }
 
-        employee.setEmploymentStatus(newStatus);
+        String oldStatus =
+                employee.getEmploymentStatus();
+
+        if (oldStatus.equalsIgnoreCase(
+                newStatus)) {
+
+            return true;
+        }
+
+        removeFromIndex(
+                employeesByStatus,
+                oldStatus,
+                employee
+        );
+
+        employee.setEmploymentStatus(
+                newStatus
+        );
+
+        addToIndex(
+                employeesByStatus,
+                newStatus,
+                employee
+        );
 
         return true;
     }
 
     // =========================================================
-    // REMOVE
+    // REMOVE EMPLOYEE
     // =========================================================
 
     @Override
@@ -552,14 +815,23 @@ public class EmployeeServiceImpl
             return false;
         }
 
+        String normalizedId =
+                normalizeEmployeeId(
+                        employeeId
+                );
+
         Employee employee =
                 employeesById.remove(
-                        normalizeEmployeeId(employeeId)
+                        normalizedId
                 );
 
         if (employee == null) {
             return false;
         }
+
+        // -----------------------------------------------------
+        // UNIQUE INDEXES
+        // -----------------------------------------------------
 
         employeesByEmail.remove(
                 normalizeEmail(
@@ -571,7 +843,282 @@ public class EmployeeServiceImpl
                 employee.getMobileNumber()
         );
 
+        // -----------------------------------------------------
+        // REPORT INDEXES
+        // -----------------------------------------------------
+
+        removeFromIndex(
+                employeesByStatus,
+                employee.getEmploymentStatus(),
+                employee
+        );
+
+        removeFromIndex(
+                employeesByDepartment,
+                employee.getDepartment(),
+                employee
+        );
+
+        removeFromIndex(
+                employeesByType,
+                employee.getEmployeeType(),
+                employee
+        );
+
+        // -----------------------------------------------------
+        // SALARY INDEX
+        // -----------------------------------------------------
+
+        removeFromSalaryIndex(
+                employee,
+                employee.getSalary()
+        );
+
+        totalSalary -=
+                employee.getSalary();
+
         return true;
+    }
+
+    // =========================================================
+    // STATUS INDEX
+    // =========================================================
+
+    @Override
+    public Map<String, Set<Employee>>
+    getEmployeesByStatus() {
+
+        return createReadOnlyIndex(
+                employeesByStatus
+        );
+    }
+
+    // =========================================================
+    // DEPARTMENT INDEX
+    // =========================================================
+
+    @Override
+    public Map<String, Set<Employee>>
+    getEmployeesByDepartment() {
+
+        return createReadOnlyIndex(
+                employeesByDepartment
+        );
+    }
+
+    // =========================================================
+    // EMPLOYEE TYPE INDEX
+    // =========================================================
+
+    @Override
+    public Map<String, Set<Employee>>
+    getEmployeesByType() {
+
+        return createReadOnlyIndex(
+                employeesByType
+        );
+    }
+
+    // =========================================================
+    // HIGHEST PAID
+    // =========================================================
+
+    @Override
+    public Employee getHighestPaidEmployee() {
+
+        if (employeesBySalary.isEmpty()) {
+            return null;
+        }
+
+        return employeesBySalary
+                .lastEntry()
+                .getValue()
+                .iterator()
+                .next();
+    }
+
+    // =========================================================
+    // LOWEST PAID
+    // =========================================================
+
+    @Override
+    public Employee getLowestPaidEmployee() {
+
+        if (employeesBySalary.isEmpty()) {
+            return null;
+        }
+
+        return employeesBySalary
+                .firstEntry()
+                .getValue()
+                .iterator()
+                .next();
+    }
+
+    // =========================================================
+    // AVERAGE SALARY
+    // =========================================================
+
+    @Override
+    public double getAverageSalary() {
+
+        if (employeesById.isEmpty()) {
+            return 0.0;
+        }
+
+        return totalSalary
+                / employeesById.size();
+    }
+
+    // =========================================================
+    // INITIALIZE INDEX
+    // =========================================================
+
+    private void initializeIndex(
+            Map<String, Set<Employee>> index,
+            List<String> values) {
+
+        for (String value : values) {
+
+            index.put(
+                    value,
+                    new LinkedHashSet<>()
+            );
+        }
+    }
+
+    // =========================================================
+    // ADD TO INDEX
+    // =========================================================
+
+    private void addToIndex(
+            Map<String, Set<Employee>> index,
+            String key,
+            Employee employee) {
+
+        index.computeIfAbsent(
+                key,
+                ignored -> new LinkedHashSet<>()
+        ).add(employee);
+    }
+
+    // =========================================================
+    // REMOVE FROM INDEX
+    // =========================================================
+
+    private void removeFromIndex(
+            Map<String, Set<Employee>> index,
+            String key,
+            Employee employee) {
+
+        Set<Employee> employees =
+                index.get(key);
+
+        if (employees == null) {
+            return;
+        }
+
+        employees.remove(employee);
+
+        /*
+         * We intentionally DO NOT remove an empty master-data
+         * bucket because reports should still display:
+         *
+         * Active : 0
+         * Inactive : 0
+         * etc.
+         */
+    }
+
+    // =========================================================
+    // SALARY INDEX - ADD
+    // =========================================================
+
+    private void addToSalaryIndex(
+            Employee employee) {
+
+        employeesBySalary
+                .computeIfAbsent(
+                        employee.getSalary(),
+                        ignored ->
+                                new LinkedHashSet<>()
+                )
+                .add(employee);
+    }
+
+    // =========================================================
+    // SALARY INDEX - REMOVE
+    // =========================================================
+
+    private void removeFromSalaryIndex(
+            Employee employee,
+            double salary) {
+
+        Set<Employee> employees =
+                employeesBySalary.get(
+                        salary
+                );
+
+        if (employees == null) {
+            return;
+        }
+
+        employees.remove(employee);
+
+        if (employees.isEmpty()) {
+
+            employeesBySalary.remove(
+                    salary
+            );
+        }
+    }
+
+    // =========================================================
+    // READ-ONLY REPORT INDEX
+    // =========================================================
+
+    private Map<String, Set<Employee>>
+    createReadOnlyIndex(
+            Map<String, Set<Employee>> source) {
+
+        Map<String, Set<Employee>> result =
+                new LinkedHashMap<>();
+
+        for (Map.Entry<String, Set<Employee>> entry
+                : source.entrySet()) {
+
+            result.put(
+                    entry.getKey(),
+                    Collections.unmodifiableSet(
+                            entry.getValue()
+                    )
+            );
+        }
+
+        return Collections.unmodifiableMap(
+                result
+        );
+    }
+
+    // =========================================================
+    // MANAGED EMPLOYEE CHECK
+    // =========================================================
+
+    private boolean isManagedEmployee(
+            Employee employee) {
+
+        if (employee == null) {
+            return false;
+        }
+
+        Employee storedEmployee =
+                employeesById.get(
+                        normalizeEmployeeId(
+                                employee.getEmployeeId()
+                        )
+                );
+
+        return storedEmployee == employee;
     }
 
     // =========================================================
@@ -603,7 +1150,8 @@ public class EmployeeServiceImpl
     // NORMALIZATION
     // =========================================================
 
-    private String normalizeEmail(String email) {
+    private String normalizeEmail(
+            String email) {
 
         return email
                 .trim()

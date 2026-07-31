@@ -2,6 +2,8 @@ package com.tekpyramid.service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import com.tekpyramid.model.Employee;
 
@@ -62,4 +64,24 @@ public interface EmployeeService {
     );
 
     boolean removeEmployee(String employeeId);
+
+    // =========================================================
+    // REPORT INDEXES
+    // =========================================================
+
+    Map<String, Set<Employee>> getEmployeesByStatus();
+
+    Map<String, Set<Employee>> getEmployeesByDepartment();
+
+    Map<String, Set<Employee>> getEmployeesByType();
+
+    // =========================================================
+    // SALARY REPORT
+    // =========================================================
+
+    Employee getHighestPaidEmployee();
+
+    Employee getLowestPaidEmployee();
+
+    double getAverageSalary();
 }
