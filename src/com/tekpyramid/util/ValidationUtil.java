@@ -3,6 +3,7 @@ package com.tekpyramid.util;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 
 public final class ValidationUtil {
 
@@ -10,7 +11,9 @@ public final class ValidationUtil {
     private static final int MAX_AGE = 65;
 
     private static final DateTimeFormatter DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("dd-MM-uuuu");
+            DateTimeFormatter
+                    .ofPattern("dd-MM-uuuu")
+                    .withResolverStyle(ResolverStyle.STRICT);
 
     private ValidationUtil() {
     }
@@ -25,7 +28,9 @@ public final class ValidationUtil {
             return false;
         }
 
-        return name.matches("[A-Za-z][A-Za-z .'-]*");
+        return name.matches(
+                "[A-Za-z][A-Za-z .'-]*"
+        );
     }
 
     public static boolean isValidAge(int age) {
@@ -53,7 +58,9 @@ public final class ValidationUtil {
     }
 
     public static boolean isValidSalary(double salary) {
-        return salary > 0;
+
+        return Double.isFinite(salary)
+                && salary > 0;
     }
 
     public static boolean isValidJoiningDate(String date) {
@@ -65,21 +72,30 @@ public final class ValidationUtil {
         try {
 
             LocalDate joiningDate =
-                    LocalDate.parse(date, DATE_FORMATTER);
+                    LocalDate.parse(
+                            date,
+                            DATE_FORMATTER
+                    );
 
-            return !joiningDate.isAfter(LocalDate.now());
+            return !joiningDate.isAfter(
+                    LocalDate.now()
+            );
 
         } catch (DateTimeParseException e) {
+
             return false;
         }
     }
 
-    public static boolean isValidEmployeeId(String employeeId) {
+    public static boolean isValidEmployeeId(
+            String employeeId) {
 
         if (isBlank(employeeId)) {
             return false;
         }
 
-        return employeeId.matches("(?i)EMP\\d{3}");
+        return employeeId.matches(
+                "(?i)EMP\\d+"
+        );
     }
 }

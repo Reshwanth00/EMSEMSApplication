@@ -1,16 +1,24 @@
 package com.tekpyramid.service;
 
-public class ReportService {
+import java.util.Map;
 
-    public void generateStatusReport() {
-    }
+import com.tekpyramid.model.Employee;
 
-    public void generateDepartmentReport() {
-    }
+public interface ReportService {
 
-    public void generateEmployeeTypeReport() {
-    }
+    int getTotalEmployeeCount();
 
-    public void generateSalaryReport() {
-    }
+    Map<String, Long> getStatusCounts();
+
+    Map<String, Long> getDepartmentCounts();
+
+    Map<String, Long> getEmployeeTypeCounts();
+
+    Employee getHighestPaidEmployee();
+
+    Employee getLowestPaidEmployee();
+
+    double getAverageSalary();
+
+    boolean hasEmployees();
 }

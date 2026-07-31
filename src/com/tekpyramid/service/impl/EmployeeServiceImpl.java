@@ -1,5 +1,14 @@
 package com.tekpyramid.service.impl;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
 import com.tekpyramid.model.Developer;
 import com.tekpyramid.model.Employee;
 import com.tekpyramid.model.HRExecutive;
@@ -9,37 +18,42 @@ import com.tekpyramid.service.EmployeeService;
 import com.tekpyramid.util.MasterData;
 import com.tekpyramid.util.ValidationUtil;
 
-public class EmployeeServiceImpl implements EmployeeService {
+public class EmployeeServiceImpl
+        implements EmployeeService {
 
-    private static final int MAX_EMPLOYEES = 100;
+    /*
+     * Primary storage.
+     *
+     * LinkedHashMap preserves registration order while
+     * providing average O(1) lookup by Employee ID.
+     */
+    private final Map<String, Employee> employeesById;
 
-    private final Employee[] employees;
+    /*
+     * Secondary indexes for unique email/mobile lookup.
+     */
+    private final Map<String, Employee> employeesByEmail;
+    private final Map<String, Employee> employeesByMobile;
 
-    private int employeeCount;
     private int nextEmployeeNumber;
 
     public EmployeeServiceImpl() {
 
-        employees = new Employee[MAX_EMPLOYEES];
+        employeesById = new LinkedHashMap<>();
+        employeesByEmail = new HashMap<>();
+        employeesByMobile = new HashMap<>();
 
-        employeeCount = 0;
         nextEmployeeNumber = 1;
     }
 
     // =========================================================
-    // STORAGE
+    // EMPLOYEE COUNT
     // =========================================================
-
-    @Override
-    public boolean isStorageFull() {
-
-        return employeeCount >= employees.length;
-    }
 
     @Override
     public int getEmployeeCount() {
 
-        return employeeCount;
+        return employeesById.size();
     }
 
     // =========================================================
@@ -48,14 +62,19 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     private String generateEmployeeId() {
 
-        return String.format(
-                "EMP%03d",
-                nextEmployeeNumber
-        );
+        String employeeId =
+                String.format(
+                        "EMP%03d",
+                        nextEmployeeNumber
+                );
+
+        nextEmployeeNumber++;
+
+        return employeeId;
     }
 
     // =========================================================
-    // REGISTER EMPLOYEE
+    // REGISTER
     // =========================================================
 
     @Override
@@ -71,15 +90,13 @@ public class EmployeeServiceImpl implements EmployeeService {
             String joiningDate,
             String status) {
 
-        if (isStorageFull()) {
-            return null;
-        }
+        if (!ValidationUtil.isValidName(name)
+                || !ValidationUtil.isValidAge(age)
+                || !ValidationUtil.isValidEmail(email)
+                || !ValidationUtil.isValidMobile(mobile)
+                || !ValidationUtil.isValidSalary(salary)
+                || !ValidationUtil.isValidJoiningDate(joiningDate)) {
 
-        if (!ValidationUtil.isValidName(name)) {
-            return null;
-        }
-
-        if (!ValidationUtil.isValidAge(age)) {
             return null;
         }
 
@@ -87,22 +104,6 @@ public class EmployeeServiceImpl implements EmployeeService {
                 gender,
                 MasterData.GENDERS)) {
 
-            return null;
-        }
-
-        if (!ValidationUtil.isValidEmail(email)) {
-            return null;
-        }
-
-        if (emailExists(email)) {
-            return null;
-        }
-
-        if (!ValidationUtil.isValidMobile(mobile)) {
-            return null;
-        }
-
-        if (mobileExists(mobile)) {
             return null;
         }
 
@@ -120,14 +121,6 @@ public class EmployeeServiceImpl implements EmployeeService {
             return null;
         }
 
-        if (!ValidationUtil.isValidSalary(salary)) {
-            return null;
-        }
-
-        if (!ValidationUtil.isValidJoiningDate(joiningDate)) {
-            return null;
-        }
-
         if (!isValidMasterValue(
                 status,
                 MasterData.STATUSES)) {
@@ -135,16 +128,76 @@ public class EmployeeServiceImpl implements EmployeeService {
             return null;
         }
 
+        if (emailExists(email)) {
+            return null;
+        }
+
+        if (mobileExists(mobile)) {
+            return null;
+        }
+
         String employeeId =
                 generateEmployeeId();
 
-        Employee employee;
+        Employee employee =
+                createEmployee(
+                        employeeId,
+                        name,
+                        age,
+                        gender,
+                        email,
+                        mobile,
+                        department,
+                        employeeType,
+                        salary,
+                        joiningDate,
+                        status
+                );
+
+        if (employee == null) {
+            return null;
+        }
+
+        employeesById.put(
+                employeeId,
+                employee
+        );
+
+        employeesByEmail.put(
+                normalizeEmail(email),
+                employee
+        );
+
+        employeesByMobile.put(
+                mobile,
+                employee
+        );
+
+        return employee;
+    }
+
+    // =========================================================
+    // EMPLOYEE FACTORY
+    // =========================================================
+
+    private Employee createEmployee(
+            String employeeId,
+            String name,
+            int age,
+            String gender,
+            String email,
+            String mobile,
+            String department,
+            String employeeType,
+            double salary,
+            String joiningDate,
+            String status) {
 
         switch (employeeType) {
 
             case "Developer":
 
-                employee = new Developer(
+                return new Developer(
                         employeeId,
                         name,
                         age,
@@ -156,12 +209,10 @@ public class EmployeeServiceImpl implements EmployeeService {
                         joiningDate,
                         status
                 );
-
-                break;
 
             case "Tester":
 
-                employee = new Tester(
+                return new Tester(
                         employeeId,
                         name,
                         age,
@@ -173,12 +224,10 @@ public class EmployeeServiceImpl implements EmployeeService {
                         joiningDate,
                         status
                 );
-
-                break;
 
             case "HR Executive":
 
-                employee = new HRExecutive(
+                return new HRExecutive(
                         employeeId,
                         name,
                         age,
@@ -190,12 +239,10 @@ public class EmployeeServiceImpl implements EmployeeService {
                         joiningDate,
                         status
                 );
-
-                break;
 
             case "Manager":
 
-                employee = new Manager(
+                return new Manager(
                         employeeId,
                         name,
                         age,
@@ -208,18 +255,10 @@ public class EmployeeServiceImpl implements EmployeeService {
                         status
                 );
 
-                break;
-
             default:
+
                 return null;
         }
-
-        employees[employeeCount] = employee;
-
-        employeeCount++;
-        nextEmployeeNumber++;
-
-        return employee;
     }
 
     // =========================================================
@@ -229,21 +268,15 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     public Employee findById(String employeeId) {
 
-        if (!ValidationUtil.isValidEmployeeId(employeeId)) {
+        if (!ValidationUtil.isValidEmployeeId(
+                employeeId)) {
+
             return null;
         }
 
-        for (int i = 0; i < employeeCount; i++) {
-
-            if (employees[i]
-                    .getEmployeeId()
-                    .equalsIgnoreCase(employeeId)) {
-
-                return employees[i];
-            }
-        }
-
-        return null;
+        return employeesById.get(
+                normalizeEmployeeId(employeeId)
+        );
     }
 
     // =========================================================
@@ -257,17 +290,9 @@ public class EmployeeServiceImpl implements EmployeeService {
             return null;
         }
 
-        for (int i = 0; i < employeeCount; i++) {
-
-            if (employees[i]
-                    .getEmail()
-                    .equalsIgnoreCase(email)) {
-
-                return employees[i];
-            }
-        }
-
-        return null;
+        return employeesByEmail.get(
+                normalizeEmail(email)
+        );
     }
 
     // =========================================================
@@ -281,49 +306,52 @@ public class EmployeeServiceImpl implements EmployeeService {
             return null;
         }
 
-        for (int i = 0; i < employeeCount; i++) {
-
-            if (employees[i]
-                    .getMobileNumber()
-                    .equals(mobile)) {
-
-                return employees[i];
-            }
-        }
-
-        return null;
+        return employeesByMobile.get(mobile);
     }
 
     // =========================================================
-    // SEARCH BY NAME
+    // FIND BY NAME
     // =========================================================
 
     @Override
-    public boolean searchByName(String name) {
+    public List<Employee> findByName(String name) {
 
         if (!ValidationUtil.isValidName(name)) {
-            return false;
+
+            return Collections.emptyList();
         }
 
-        boolean found = false;
+        List<Employee> matches =
+                new ArrayList<>();
 
-        for (int i = 0; i < employeeCount; i++) {
+        for (Employee employee
+                : employeesById.values()) {
 
-            if (employees[i]
+            if (employee
                     .getEmployeeName()
                     .equalsIgnoreCase(name)) {
 
-                employees[i].displayDetails();
-
-                found = true;
+                matches.add(employee);
             }
         }
 
-        return found;
+        return matches;
     }
 
     // =========================================================
-    // DUPLICATE EMAIL
+    // GET ALL
+    // =========================================================
+
+    @Override
+    public Collection<Employee> getAllEmployees() {
+
+        return Collections.unmodifiableCollection(
+                employeesById.values()
+        );
+    }
+
+    // =========================================================
+    // UNIQUE EMAIL
     // =========================================================
 
     @Override
@@ -333,21 +361,13 @@ public class EmployeeServiceImpl implements EmployeeService {
             return false;
         }
 
-        for (int i = 0; i < employeeCount; i++) {
-
-            if (employees[i]
-                    .getEmail()
-                    .equalsIgnoreCase(email)) {
-
-                return true;
-            }
-        }
-
-        return false;
+        return employeesByEmail.containsKey(
+                normalizeEmail(email)
+        );
     }
 
     // =========================================================
-    // DUPLICATE MOBILE
+    // UNIQUE MOBILE
     // =========================================================
 
     @Override
@@ -357,17 +377,7 @@ public class EmployeeServiceImpl implements EmployeeService {
             return false;
         }
 
-        for (int i = 0; i < employeeCount; i++) {
-
-            if (employees[i]
-                    .getMobileNumber()
-                    .equals(mobile)) {
-
-                return true;
-            }
-        }
-
-        return false;
+        return employeesByMobile.containsKey(mobile);
     }
 
     // =========================================================
@@ -379,16 +389,20 @@ public class EmployeeServiceImpl implements EmployeeService {
             Employee employee,
             String newEmail) {
 
-        if (employee == null) {
+        if (employee == null
+                || !ValidationUtil.isValidEmail(
+                newEmail)) {
+
             return false;
         }
 
-        if (!ValidationUtil.isValidEmail(newEmail)) {
-            return false;
-        }
+        String normalizedNewEmail =
+                normalizeEmail(newEmail);
 
         Employee existingEmployee =
-                findByEmail(newEmail);
+                employeesByEmail.get(
+                        normalizedNewEmail
+                );
 
         if (existingEmployee != null
                 && existingEmployee != employee) {
@@ -396,7 +410,19 @@ public class EmployeeServiceImpl implements EmployeeService {
             return false;
         }
 
+        String oldEmail =
+                normalizeEmail(
+                        employee.getEmail()
+                );
+
+        employeesByEmail.remove(oldEmail);
+
         employee.setEmail(newEmail);
+
+        employeesByEmail.put(
+                normalizedNewEmail,
+                employee
+        );
 
         return true;
     }
@@ -410,16 +436,15 @@ public class EmployeeServiceImpl implements EmployeeService {
             Employee employee,
             String newMobile) {
 
-        if (employee == null) {
-            return false;
-        }
+        if (employee == null
+                || !ValidationUtil.isValidMobile(
+                newMobile)) {
 
-        if (!ValidationUtil.isValidMobile(newMobile)) {
             return false;
         }
 
         Employee existingEmployee =
-                findByMobile(newMobile);
+                employeesByMobile.get(newMobile);
 
         if (existingEmployee != null
                 && existingEmployee != employee) {
@@ -427,7 +452,17 @@ public class EmployeeServiceImpl implements EmployeeService {
             return false;
         }
 
+        String oldMobile =
+                employee.getMobileNumber();
+
+        employeesByMobile.remove(oldMobile);
+
         employee.setMobileNumber(newMobile);
+
+        employeesByMobile.put(
+                newMobile,
+                employee
+        );
 
         return true;
     }
@@ -466,11 +501,10 @@ public class EmployeeServiceImpl implements EmployeeService {
             Employee employee,
             double newSalary) {
 
-        if (employee == null) {
-            return false;
-        }
+        if (employee == null
+                || !ValidationUtil.isValidSalary(
+                newSalary)) {
 
-        if (!ValidationUtil.isValidSalary(newSalary)) {
             return false;
         }
 
@@ -505,33 +539,58 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     // =========================================================
-    // REMOVE EMPLOYEE
+    // REMOVE
     // =========================================================
 
     @Override
-    public boolean removeEmployee(String employeeId) {
+    public boolean removeEmployee(
+            String employeeId) {
 
-        if (!ValidationUtil.isValidEmployeeId(employeeId)) {
+        if (!ValidationUtil.isValidEmployeeId(
+                employeeId)) {
+
             return false;
         }
 
-        for (int i = 0; i < employeeCount; i++) {
+        Employee employee =
+                employeesById.remove(
+                        normalizeEmployeeId(employeeId)
+                );
 
-            if (employees[i]
-                    .getEmployeeId()
-                    .equalsIgnoreCase(employeeId)) {
+        if (employee == null) {
+            return false;
+        }
 
-                for (int j = i;
-                     j < employeeCount - 1;
-                     j++) {
+        employeesByEmail.remove(
+                normalizeEmail(
+                        employee.getEmail()
+                )
+        );
 
-                    employees[j] =
-                            employees[j + 1];
-                }
+        employeesByMobile.remove(
+                employee.getMobileNumber()
+        );
 
-                employees[employeeCount - 1] = null;
+        return true;
+    }
 
-                employeeCount--;
+    // =========================================================
+    // MASTER DATA VALIDATION
+    // =========================================================
+
+    private boolean isValidMasterValue(
+            String value,
+            List<String> allowedValues) {
+
+        if (ValidationUtil.isBlank(value)) {
+            return false;
+        }
+
+        for (String allowedValue
+                : allowedValues) {
+
+            if (allowedValue.equalsIgnoreCase(
+                    value)) {
 
                 return true;
             }
@@ -541,28 +600,21 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     // =========================================================
-    // MASTER DATA VALIDATION
+    // NORMALIZATION
     // =========================================================
 
-    private boolean isValidMasterValue(
-            String value,
-            String[] allowedValues) {
+    private String normalizeEmail(String email) {
 
-        if (ValidationUtil.isBlank(value)) {
-            return false;
-        }
+        return email
+                .trim()
+                .toLowerCase(Locale.ROOT);
+    }
 
-        for (int i = 0;
-             i < allowedValues.length;
-             i++) {
+    private String normalizeEmployeeId(
+            String employeeId) {
 
-            if (allowedValues[i]
-                    .equalsIgnoreCase(value)) {
-
-                return true;
-            }
-        }
-
-        return false;
+        return employeeId
+                .trim()
+                .toUpperCase(Locale.ROOT);
     }
 }

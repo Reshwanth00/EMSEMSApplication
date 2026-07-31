@@ -1,10 +1,11 @@
 package com.tekpyramid.service;
 
+import java.util.Collection;
+import java.util.List;
+
 import com.tekpyramid.model.Employee;
 
 public interface EmployeeService {
-
-    boolean isStorageFull();
 
     int getEmployeeCount();
 
@@ -27,7 +28,9 @@ public interface EmployeeService {
 
     Employee findByMobile(String mobile);
 
-    boolean searchByName(String name);
+    List<Employee> findByName(String name);
+
+    Collection<Employee> getAllEmployees();
 
     boolean emailExists(String email);
 

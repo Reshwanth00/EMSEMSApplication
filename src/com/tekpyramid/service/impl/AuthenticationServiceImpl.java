@@ -24,7 +24,9 @@ public class AuthenticationServiceImpl
             String username,
             String password) {
 
-        if (username == null || password == null) {
+        if (username == null
+                || password == null) {
+
             return false;
         }
 
@@ -38,6 +40,7 @@ public class AuthenticationServiceImpl
 
     @Override
     public int getMaxLoginAttempts() {
+
         return MAX_LOGIN_ATTEMPTS;
     }
 }

@@ -1,5 +1,6 @@
 package com.tekpyramid.util;
 
+import java.util.List;
 import java.util.Scanner;
 
 public class InputUtil {
@@ -283,29 +284,32 @@ public class InputUtil {
     }
 
     // ================= MASTER DATA =================
-
     public String readMasterValue(
             String title,
-            String[] values) {
+            List<String> values) {
 
-        System.out.println("\nSelect " + title + ":");
+        System.out.println(
+                "\nSelect " + title + ":"
+        );
 
-        for (int i = 0; i < values.length; i++) {
+        for (int i = 0; i < values.size(); i++) {
 
             System.out.println(
-                    (i + 1) + ". " + values[i]
+                    (i + 1)
+                            + ". "
+                            + values.get(i)
             );
         }
 
-        int choice = readMenuChoice(
-                "Enter choice: ",
-                1,
-                values.length
-        );
+        int choice =
+                readMenuChoice(
+                        "Enter choice: ",
+                        1,
+                        values.size()
+                );
 
-        return values[choice - 1];
+        return values.get(choice - 1);
     }
-
     // ================= CONFIRMATION =================
 
     public boolean readConfirmation(String message) {

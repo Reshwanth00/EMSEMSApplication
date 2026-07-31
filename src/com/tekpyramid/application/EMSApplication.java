@@ -4,17 +4,21 @@ import java.util.Scanner;
 
 import com.tekpyramid.service.AuthenticationService;
 import com.tekpyramid.service.EmployeeService;
+import com.tekpyramid.service.ReportService;
 import com.tekpyramid.service.impl.AuthenticationServiceImpl;
 import com.tekpyramid.service.impl.EmployeeServiceImpl;
+import com.tekpyramid.service.impl.ReportServiceImpl;
 import com.tekpyramid.ui.DashboardMenu;
 import com.tekpyramid.ui.EmployeeMenu;
 import com.tekpyramid.ui.LoginMenu;
+import com.tekpyramid.ui.ReportMenu;
 
 public class EMSApplication {
 
     public static void main(String[] args) {
 
-        Scanner scanner = new Scanner(System.in);
+        Scanner scanner =
+                new Scanner(System.in);
 
         // ==========================================
         // SERVICE OBJECTS
@@ -25,6 +29,11 @@ public class EMSApplication {
 
         EmployeeService employeeService =
                 new EmployeeServiceImpl();
+
+        ReportService reportService =
+                new ReportServiceImpl(
+                        employeeService
+                );
 
         // ==========================================
         // UI OBJECTS
@@ -42,10 +51,17 @@ public class EMSApplication {
                         employeeService
                 );
 
+        ReportMenu reportMenu =
+                new ReportMenu(
+                        scanner,
+                        reportService
+                );
+
         DashboardMenu dashboardMenu =
                 new DashboardMenu(
                         scanner,
-                        employeeMenu
+                        employeeMenu,
+                        reportMenu
                 );
 
         // ==========================================
@@ -121,7 +137,7 @@ public class EMSApplication {
         );
 
         System.out.println(
-                "              Version 1.0"
+                "              Version 2.0"
         );
 
         System.out.println(

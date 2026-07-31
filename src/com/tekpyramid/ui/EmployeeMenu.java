@@ -1,10 +1,11 @@
 package com.tekpyramid.ui;
 
+import java.util.Collection;
 import java.util.Scanner;
 
 import com.tekpyramid.model.Employee;
 import com.tekpyramid.service.EmployeeService;
-import com.tekpyramid.service.impl.EmployeeServiceImpl;
+import java.util.List;
 import com.tekpyramid.util.InputUtil;
 import com.tekpyramid.util.MasterData;
 import com.tekpyramid.util.ValidationUtil;
@@ -61,7 +62,7 @@ public class EmployeeMenu {
                     break;
 
                 case 3:
-                    viewEmployee();
+                    viewAllEmployees();
                     break;
 
                 case 4:
@@ -89,14 +90,7 @@ public class EmployeeMenu {
 
     private void registerEmployee() {
 
-        if (employeeService.isStorageFull()) {
 
-            System.out.println(
-                    "Employee storage is full."
-            );
-
-            return;
-        }
 
         System.out.println(
                 "\n========== REGISTER EMPLOYEE =========="
@@ -266,13 +260,21 @@ public class EmployeeMenu {
                         "Enter Employee Name: "
                 );
 
-                boolean found =
-                        employeeService.searchByName(name);
+                List<Employee> employees =
+                        employeeService.findByName(name);
 
-                if (!found) {
+                if (employees.isEmpty()) {
+
                     System.out.println(
                             "No matching employee found."
                     );
+
+                    break;
+                }
+
+                for (Employee employee : employees) {
+
+                    employee.displayDetails();
                 }
 
                 break;
@@ -325,32 +327,29 @@ public class EmployeeMenu {
     // =========================================================
     // VIEW EMPLOYEE
     // =========================================================
+    private void viewAllEmployees() {
 
-    private void viewEmployee() {
+        Collection<Employee> employees =
+                employeeService.getAllEmployees();
 
-        System.out.println(
-                "\n========== VIEW EMPLOYEE =========="
-        );
-
-        String id = readEmployeeId(
-                "Enter Employee ID: "
-        );
-
-        Employee employee =
-                employeeService.findById(id);
-
-        if (employee == null) {
+        if (employees.isEmpty()) {
 
             System.out.println(
-                    "Employee not found for ID: " + id
+                    "No employees are currently registered."
             );
 
             return;
         }
 
-        employee.displayDetails();
-    }
+        System.out.println(
+                "\n========== ALL EMPLOYEES =========="
+        );
 
+        for (Employee employee : employees) {
+
+            employee.displayDetails();
+        }
+    }
     // =========================================================
     // UPDATE EMPLOYEE
     // =========================================================

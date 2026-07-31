@@ -3,18 +3,23 @@ package com.tekpyramid.model;
 public abstract class Employee {
 
     private final String employeeId;
+
     private String employeeName;
     private int age;
     private String gender;
     private String email;
     private String mobileNumber;
     private String department;
+
     private final String employeeType;
+
     private double salary;
+
     private final String joiningDate;
+
     private String employmentStatus;
 
-    public Employee(
+    protected Employee(
             String employeeId,
             String employeeName,
             int age,
@@ -82,6 +87,18 @@ public abstract class Employee {
 
     public String getEmploymentStatus() {
         return employmentStatus;
+    }
+
+    public void setEmployeeName(String employeeName) {
+        this.employeeName = employeeName;
+    }
+
+    public void setAge(int age) {
+        this.age = age;
+    }
+
+    public void setGender(String gender) {
+        this.gender = gender;
     }
 
     public void setEmail(String email) {
