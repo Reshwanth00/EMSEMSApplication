@@ -2,6 +2,7 @@ package com.tekpyramid.application;
 
 import java.util.Scanner;
 
+import com.tekpyramid.util.TestDataSeeder;
 import com.tekpyramid.service.AuthenticationService;
 import com.tekpyramid.service.EmployeeService;
 import com.tekpyramid.service.ReportService;
@@ -14,6 +15,7 @@ import com.tekpyramid.ui.LoginMenu;
 import com.tekpyramid.ui.ReportMenu;
 
 public class EMSApplication {
+    private static final boolean LOAD_TEST_DATA = true;
 
     public static void main(String[] args) {
 
@@ -30,6 +32,10 @@ public class EMSApplication {
         EmployeeService employeeService =
                 new EmployeeServiceImpl();
 
+        if (LOAD_TEST_DATA) {
+            TestDataSeeder.seed(employeeService);
+        }
+        
         ReportService reportService =
                 new ReportServiceImpl(
                         employeeService
