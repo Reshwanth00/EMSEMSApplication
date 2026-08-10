@@ -2,7 +2,7 @@ package com.tekpyramid.application;
 
 import java.util.Scanner;
 
-import com.tekpyramid.util.TestDataSeeder;
+import com.tekpyramid.multithreading.MultithreadingDemoService;
 import com.tekpyramid.service.AuthenticationService;
 import com.tekpyramid.service.EmployeeService;
 import com.tekpyramid.service.ReportService;
@@ -13,8 +13,10 @@ import com.tekpyramid.ui.DashboardMenu;
 import com.tekpyramid.ui.EmployeeMenu;
 import com.tekpyramid.ui.LoginMenu;
 import com.tekpyramid.ui.ReportMenu;
+import com.tekpyramid.util.TestDataSeeder;
 
 public class EMSApplication {
+
     private static final boolean LOAD_TEST_DATA = true;
 
     public static void main(String[] args) {
@@ -35,9 +37,18 @@ public class EMSApplication {
         if (LOAD_TEST_DATA) {
             TestDataSeeder.seed(employeeService);
         }
-        
+
         ReportService reportService =
                 new ReportServiceImpl(
+                        employeeService
+                );
+
+        // ==========================================
+        // MULTITHREADING DEMO SERVICE
+        // ==========================================
+
+        MultithreadingDemoService multithreadingDemoService =
+                new MultithreadingDemoService(
                         employeeService
                 );
 
@@ -63,11 +74,18 @@ public class EMSApplication {
                         reportService
                 );
 
+        DashboardMenu.MultithreadingMenu multithreadingMenu =
+                new DashboardMenu.MultithreadingMenu(
+                        scanner,
+                        multithreadingDemoService
+                );
+
         DashboardMenu dashboardMenu =
                 new DashboardMenu(
                         scanner,
                         employeeMenu,
-                        reportMenu
+                        reportMenu,
+                        multithreadingMenu
                 );
 
         // ==========================================
@@ -101,7 +119,7 @@ public class EMSApplication {
 
                 switch (choice) {
 
-                    case 3:
+                    case 4:
 
                         System.out.println(
                                 "\nYou have been logged out successfully."
@@ -111,7 +129,7 @@ public class EMSApplication {
 
                         break;
 
-                    case 4:
+                    case 5:
 
                         System.out.println(
                                 "\nThank you for using EMS."
@@ -120,6 +138,9 @@ public class EMSApplication {
                         sessionActive = false;
                         applicationRunning = false;
 
+                        break;
+
+                    default:
                         break;
                 }
             }
